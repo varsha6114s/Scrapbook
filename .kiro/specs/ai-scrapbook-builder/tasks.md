@@ -1,0 +1,604 @@
+# Implementation Plan
+
+- [x] 1. Initialize project structure and dependencies
+  - Create monorepo structure with frontend and backend directories
+  - Initialize React app with TypeScript, Tailwind CSS, and Vite
+  - Initialize Node.js/Express backend with TypeScript
+  - Install core dependencies: react-konva, framer-motion, axios, idb, zustand
+  - Install backend dependencies: express, pg, redis, aws-sdk, jsonwebtoken, multer, sharp
+  - Configure TypeScript for both frontend and backend
+  - Set up ESLint and Prettier for code quality
+  - Create Docker Compose file for local PostgreSQL and Redis
+  - _Requirements: 20.1, 20.2, 20.3_
+
+- [x] 2. Set up backend infrastructure and database
+  - [x] 2.1 Configure PostgreSQL database connection with connection pooling
+    - Create database configuration file with environment variables
+    - Implement connection pool using pg library
+    - Add health check endpoint for database connectivity
+    - _Requirements: 18.1, 20.5_
+  - [x] 2.2 Create database schema and migrations
+    - Write SQL migration for users, projects, assets, versions, shares, and ai_generations tables
+    - Implement migration runner script
+    - Add indexes for optimized queries
+    - Seed database with sample data for development
+    - _Requirements: 18.1, 19.2_
+  - [x] 2.3 Set up Redis cache connection
+    - Configure Redis client with connection retry logic
+    - Implement cache service with get/set/delete methods
+    - Add cache health check endpoint
+    - _Requirements: 18.4_
+  - [x] 2.4 Configure AWS S3 integration
+    - Set up AWS SDK with credentials from environment
+    - Create S3 utility functions for upload, download, and presigned URLs
+    - Configure S3 bucket CORS for frontend uploads
+    - Implement multipart upload support for large files
+    - _Requirements: 16.1, 16.2_
+
+- [x] 3. Implement authentication system
+  - [x] 3.1 Create user model and authentication service
+    - Implement User model with password hashing using bcrypt
+    - Create JWT utility functions for token generation and verification
+    - Implement authentication service with register, login, and token refresh
+    - _Requirements: 18.1, 18.2_
+  - [x] 3.2 Build authentication middleware and routes
+    - Create JWT verification middleware
+    - Implement rate limiting middleware
+    - Build auth routes: /api/auth/register, /api/auth/login, /api/auth/refresh
+    - Add error handling for authentication failures
+    - _Requirements: 18.1, 18.2, 18.4_
+  - [x] 3.3 Create frontend authentication context and hooks
+    - Implement AuthContext with user state and auth methods
+    - Create useAuth hook for accessing auth state
+    - Build login and register forms with validation
+    - Implement token storage and automatic refresh
+    - _Requirements: 18.1, 18.2_
+
+- [x] 4. Build project management backend
+  - [x] 4.1 Create project model and service layer
+    - Implement Project model with CRUD operations
+    - Create project service with business logic for create, read, update, delete
+    - Add project validation functions
+    - Implement project ownership verification
+    - _Requirements: 1.2, 5.2, 13.1_
+  - [x] 4.2 Implement project API endpoints
+    - Build GET /api/projects for listing user projects with pagination
+    - Build GET /api/projects/:id for fetching single project
+    - Build POST /api/projects for creating new projects
+    - Build PUT /api/projects/:id for updating projects
+    - Build DELETE /api/projects/:id for deleting projects
+    - Build POST /api/projects/:id/duplicate for duplicating projects
+    - _Requirements: 13.1, 13.4, 5.2_
+  - [x] 4.3 Implement version history system
+    - Create version service for saving and retrieving project versions
+    - Build GET /api/projects/:id/versions endpoint
+    - Build POST /api/projects/:id/versions/:versionId/restore endpoint
+    - Implement automatic version creation on manual save
+    - Limit version history to last 10 versions per project
+    - _Requirements: 19.1, 19.2, 19.3, 19.4_
+
+- [x] 5. Build asset management system
+  - [x] 5.1 Implement asset upload backend
+    - Create multer middleware for file upload handling
+    - Implement file validation (type, size, malicious content check)
+    - Build asset service for S3 upload and database record creation
+    - Generate thumbnails using Sharp library
+    - Build POST /api/assets/upload endpoint
+    - _Requirements: 16.1, 16.2, 16.3, 18.3_
+  - [x] 5.2 Create presigned URL generation
+    - Implement presigned URL service for direct S3 uploads
+    - Build POST /api/assets/presigned-url endpoint
+    - Add expiration time of 15 minutes for security
+    - _Requirements: 18.3_
+  - [x] 5.3 Build asset listing and deletion endpoints
+    - Build GET /api/assets for listing user assets with filtering and sorting
+    - Build DELETE /api/assets/:id for deleting assets
+    - Implement cascade deletion from S3 when asset is deleted
+    - _Requirements: 16.4, 16.5_
+
+- [x] 6. Create frontend project state management
+  - [x] 6.1 Define TypeScript types and interfaces
+    - Create types for Project, Page, Element, Animation, ImageProperties, TextProperties
+    - Define API response types
+    - Create enum types for element types, animation types, filter types
+    - _Requirements: 20.1, 20.2_
+  - [x] 6.2 Implement ProjectContext with Zustand
+    - Create project store with state for current project, pages, selected elements
+    - Implement actions for adding/removing/updating pages and elements
+    - Add undo/redo functionality with history stack
+    - Implement element selection and multi-selection logic
+    - _Requirements: 1.2, 2.5, 20.2_
+  - [x] 6.3 Create API client service
+    - Implement axios client with interceptors for auth tokens
+    - Create API methods for all backend endpoints
+    - Add request/response error handling
+    - Implement retry logic for failed requests
+    - _Requirements: 18.1, 18.2_
+
+- [x] 7. Build IndexedDB storage layer
+  - [x] 7.1 Create IndexedDB wrapper service
+    - Initialize IndexedDB with projects, autosaves, and assets object stores
+    - Implement CRUD operations for each object store
+    - Add error handling and fallback for browsers without IndexedDB
+    - _Requirements: 11.1, 11.3_
+  - [x] 7.2 Implement autosave hook
+    - Create useAutosave hook with debounced save logic (3 second delay)
+    - Save project state to IndexedDB on every change
+    - Maintain last 10 autosave versions with timestamps
+    - Display save status indicator (Saved locally, Saving...)
+    - _Requirements: 11.1, 11.2, 11.4, 11.5_
+  - [x] 7.3 Implement cloud sync hook
+    - Create useCloudSync hook with sync queue
+    - Upload project JSON to backend after local save
+    - Upload new assets to S3 using presigned URLs
+    - Display sync status (Synced, Syncing, Sync pending)
+    - Implement exponential backoff retry on sync failure
+    - _Requirements: 12.1, 12.2, 12.3, 12.4, 12.5_
+
+- [x] 8. Build core UI component library
+  - [x] 8.1 Create glassmorphism base components
+    - Build GlassPanel component with backdrop blur and transparency
+    - Create Button component with hover glow effects
+    - Build Input and Textarea components with focus animations
+    - Create Modal component with smooth enter/exit animations
+    - Implement Tooltip component for contextual help
+    - _Requirements: 10.1, 10.2, 10.3_
+  - [x] 8.2 Build layout components
+    - Create MainLayout with sidebar, toolbar, and canvas areas
+    - Build Sidebar component with collapsible functionality
+    - Create Toolbar component with icon buttons
+    - Implement responsive layout for different screen sizes
+    - _Requirements: 10.5_
+  - [x] 8.3 Create loading and status indicators
+    - Build LoadingSpinner component with smooth animation
+    - Create ProgressBar component for uploads and exports
+    - Build StatusBadge component for save/sync status
+    - Implement Toast notification system for user feedback
+    - _Requirements: 11.2, 12.3, 12.4, 16.3_
+
+- [x] 9. Implement canvas editor with Konva
+  - [x] 9.1 Create base canvas component
+    - Initialize Konva Stage and Layer components
+    - Implement canvas dimensions and background color
+    - Add zoom controls with mouse wheel support (10% to 400%)
+    - Implement pan functionality with spacebar + drag
+    - Display zoom percentage in toolbar
+    - _Requirements: 1.1, 17.1, 17.2, 17.3, 17.4, 17.5_
+  - [x] 9.2 Build element rendering system
+    - Create CanvasElement component for rendering different element types
+    - Implement image element rendering with filters
+    - Build text element rendering with custom fonts
+    - Create sticker element rendering
+    - Add video element rendering with play controls
+    - Implement drawing element rendering from path data
+    - _Requirements: 1.2, 2.1, 3.3_
+  - [x] 9.3 Implement drag-and-drop functionality
+    - Add drag event handlers for elements from sidebar
+    - Display visual preview during drag
+    - Implement drop handler to place elements on canvas
+    - Add element dragging within canvas
+    - Implement snap-to-grid functionality (optional, toggleable)
+    - _Requirements: 1.1, 1.2_
+  - [x] 9.4 Build transform controls
+    - Create TransformControls component with resize handles
+    - Implement rotation handle with angle snapping
+    - Add aspect ratio locking with shift key
+    - Display element dimensions during resize
+    - Implement element locking to prevent accidental changes
+    - _Requirements: 1.3, 1.4, 1.5_
+
+- [x] 10. Implement visual effects and filters
+  - [x] 10.1 Build filter system for images
+    - Create filter panel with sliders for brightness, contrast, saturation, blur
+    - Implement preset filters (vintage, black & white, sepia, vibrant)
+    - Apply filters using Konva filters with GPU acceleration
+    - Add real-time preview during filter adjustment
+    - _Requirements: 2.1, 2.2_
+  - [x] 10.2 Implement shadow effects
+    - Create shadow controls for offset, blur radius, and color
+    - Apply shadows to elements using Konva shadow properties
+    - Add shadow preview in style editor
+    - _Requirements: 2.3_
+  - [x] 10.3 Build crop functionality
+    - Create crop overlay with draggable boundaries
+    - Implement crop preview with dimmed outside area
+    - Apply crop non-destructively (store crop coordinates)
+    - Add reset crop button
+    - _Requirements: 2.4_
+
+- [x] 11. Create drawing tools
+  - [x] 11.1 Implement brush tool
+    - Create brush tool with configurable size, color, and opacity
+    - Enable drawing mode on canvas
+    - Render smooth brush strokes with anti-aliasing
+    - Support pressure sensitivity on compatible devices
+    - Convert completed strokes to vector paths
+    - _Requirements: 3.1, 3.2, 3.3, 3.5_
+  - [x] 11.2 Build additional drawing tools
+    - Implement eraser tool with configurable size
+    - Create line tool with shift-key for straight lines
+    - Build shape tools (rectangle, circle, triangle)
+    - Add color picker for stroke color selection
+    - _Requirements: 3.4_
+
+- [x] 12. Implement animation system
+  - [x] 12.1 Create animation controls
+    - Build animation panel with animation type selection
+    - Add controls for duration, delay, and easing
+    - Implement trigger selection (on-page-load, on-hover, on-click)
+    - Display animation preview in editor
+    - _Requirements: 4.1, 4.3_
+  - [x] 12.2 Build animation engine
+    - Implement sparkle animation with particle effects
+    - Create bounce animation with spring physics
+    - Build glow animation with pulsing effect
+    - Implement fade animation with opacity transition
+    - Create slide animation with directional movement
+    - Enforce animation duration limits (0.1 to 5 seconds)
+    - _Requirements: 4.2, 4.5_
+  - [x] 12.3 Integrate animations with canvas
+    - Play animations on page load for load-triggered elements
+    - Add hover event handlers for hover-triggered animations
+    - Implement click event handlers for click-triggered animations
+    - Ensure smooth 60fps animation playback
+    - _Requirements: 4.2_
+
+- [x] 13. Build page management system
+  - [x] 13.1 Create page thumbnail sidebar
+    - Display page thumbnails in left sidebar
+    - Render miniature preview of each page
+    - Implement drag-to-reorder functionality
+    - Highlight currently selected page
+    - Add page number labels
+    - _Requirements: 5.4, 10.5_
+  - [x] 13.2 Implement page operations
+    - Build "Add Page" button with page creation
+    - Create "Delete Page" button with confirmation dialog
+    - Implement "Duplicate Page" functionality
+    - Ensure all pages have same dimensions
+    - Support 1 to 50 pages per project
+    - _Requirements: 5.1, 5.2, 5.5_
+  - [x] 13.3 Build page navigation with animations
+    - Implement page flip animation with 3D perspective
+    - Add next/previous page buttons
+    - Create keyboard shortcuts for page navigation (arrow keys)
+    - Implement swipe gestures for touch devices
+    - _Requirements: 5.3_
+
+- [x] 14. Create style editor sidebar
+  - [x] 14.1 Build element style controls
+    - Create style panel that appears when element is selected
+    - Add opacity slider for element transparency
+    - Implement z-index controls for layer ordering
+    - Build color picker for background and border colors
+    - Add border width and style controls
+    - _Requirements: 2.1, 10.5_
+  - [x] 14.2 Build text styling controls
+    - Create font family dropdown with web-safe fonts
+    - Add font size slider and input
+    - Implement font weight selection (normal, bold)
+    - Build text alignment buttons (left, center, right)
+    - Add line height control
+    - Create text color picker
+    - _Requirements: 2.1_
+  - [x] 14.3 Implement page background controls
+    - Add page background color picker
+    - Implement background image upload
+    - Create background pattern selection
+    - Add gradient background option
+    - _Requirements: 5.2_
+
+- [x] 15. Build asset library and upload system
+  - [x] 15.1 Create asset upload interface
+    - Build upload button with file picker
+    - Implement drag-and-drop file upload zone
+    - Display upload progress bar with percentage
+    - Show estimated time remaining during upload
+    - Add support for multiple file selection
+    - _Requirements: 16.1, 16.2, 16.3_
+  - [x] 15.2 Build asset library grid
+    - Display uploaded assets in grid layout
+    - Generate and show thumbnails for quick preview
+    - Implement sorting by name, date, or file type
+    - Add search/filter functionality
+    - Display asset metadata (size, dimensions, upload date)
+    - _Requirements: 16.4, 16.5_
+  - [x] 15.3 Implement asset management
+    - Add delete button for each asset with confirmation
+    - Create asset detail view with full preview
+    - Implement asset drag-to-canvas functionality
+    - Add asset usage tracking (which projects use which assets)
+    - _Requirements: 16.5_
+
+- [x] 16. Implement AI layout generator
+  - [x] 16.1 Create AI service integration
+    - Set up OpenAI API client with API key configuration
+    - Implement image analysis using GPT-4 Vision
+    - Create layout generation algorithm with template system
+    - Build layout templates (polaroid, collage, film strip, journaling, grid)
+    - _Requirements: 6.1, 6.2_
+  - [x] 16.2 Build layout generator UI
+    - Create layout generator panel in AI tools section
+    - Add image selection interface (3-6 images)
+    - Display loading state during generation (max 10 seconds)
+    - Show 3-5 generated layout options with previews
+    - Implement layout selection and application to canvas
+    - _Requirements: 6.2, 6.3, 6.4_
+  - [x] 16.3 Implement layout application logic
+    - Parse layout data and place images on canvas
+    - Apply positioning, sizing, and rotation from layout
+    - Add decorative elements based on layout style
+    - Ensure smooth transition when applying layout
+    - _Requirements: 6.3_
+
+- [x] 17. Build AI caption writer
+  - [x] 17.1 Create caption generation service
+    - Implement OpenAI GPT-4 Vision integration for image analysis
+    - Build caption generation with tone support (cute, aesthetic, cinematic, vintage, poetic, casual)
+    - Generate 3-5 caption options per request
+    - Ensure captions are 20-200 characters
+    - Complete generation within 5 seconds
+    - _Requirements: 7.1, 7.2, 7.3, 7.4_
+  - [x] 17.2 Build caption writer UI
+    - Create caption generator panel in AI tools
+    - Add tone selection dropdown
+    - Display loading state during generation
+    - Show generated caption options with character counts
+    - Implement caption selection and placement on canvas
+    - _Requirements: 7.2, 7.5_
+
+- [x] 18. Implement AI sticker generator
+  - [x] 18.1 Create sticker generation service
+    - Integrate OpenAI DALL-E 3 for sticker generation
+    - Implement background removal for transparent PNGs
+    - Support themes (nature, emoji, doodle, vintage, kawaii, abstract)
+    - Generate 4-8 sticker options per request
+    - Resize stickers to 100x100 to 500x500 pixels
+    - Complete generation within 15 seconds
+    - _Requirements: 8.1, 8.2, 8.3, 8.4_
+  - [x] 18.2 Build sticker generator UI
+    - Create sticker generator panel in AI tools
+    - Add theme selection interface
+    - Display loading state with progress indicator
+    - Show generated stickers in grid
+    - Add stickers to user's sticker library
+    - Implement drag-to-canvas for generated stickers
+    - _Requirements: 8.2, 8.5_
+
+- [x] 19. Build smart suggestions system
+  - [x] 19.1 Implement suggestion engine
+    - Analyze current layout for element count and spacing
+    - Detect color palette and suggest complementary colors
+    - Identify overlapping elements and suggest adjustments
+    - Generate context-aware suggestions for stickers and text
+    - _Requirements: 9.1, 9.2, 9.3_
+  - [x] 19.2 Create suggestions UI
+    - Build non-intrusive suggestion panel
+    - Display suggestions with icons and descriptions
+    - Add dismiss and minimize functionality
+    - Implement "Apply Suggestion" button with smooth transition
+    - _Requirements: 9.4, 9.5_
+
+- [x] 2
+0. Create project archive system
+  - [x] 20.1 Build archive grid view
+    - Create responsive grid layout for project cards
+    - Display project cover images with titles
+    - Show project metadata (date, page count, tags)
+    - Implement hover effects with scale and glow
+    - _Requirements: 13.1, 13.2_
+  - [x] 20.2 Implement filtering and search
+    - Build filter bar with tag buttons (travel, friends, art, moodboard, custom)
+    - Add search input with real-time filtering
+    - Implement sorting options (date, title, last modified)
+    - Display filter and search results count
+    - _Requirements: 13.2, 13.5_
+  - [x] 20.3 Build quick preview modal
+    - Create modal that opens on project thumbnail click
+    - Display first 3 pages of project
+    - Add navigation between preview pages
+    - Show project metadata and tags
+    - Include "Open Project" button
+    - _Requirements: 13.3_
+  - [x] 20.4 Implement project actions
+    - Add action menu for each project card
+    - Implement "Duplicate Project" with confirmation
+    - Build "Rename Project" with inline editing
+    - Create "Delete Project" with confirmation dialog
+    - Add "Share Project" button to generate shareable link
+    - _Requirements: 13.4_
+
+- [x] 21. Build export system backend
+  - [x] 21.1 Implement PDF export service
+    - Install and configure pdf-lib or similar library
+    - Create service to generate multi-page PDF from project data
+    - Render each page at 300 DPI resolution
+    - Set PDF metadata (title, author, creation date)
+    - Return PDF as downloadable file
+    - Complete export within 60 seconds for up to 20 pages
+    - _Requirements: 14.1, 14.5_
+  - [x] 21.2 Implement ZIP export service
+    - Install archiver library for ZIP creation
+    - Create service to package project JSON and assets
+    - Download all assets from S3
+    - Create ZIP structure with project.json, assets folder, and README
+    - Return ZIP as downloadable file
+    - _Requirements: 14.2, 14.5_
+  - [x] 21.3 Implement MP4 export service
+    - Install ffmpeg for video encoding
+    - Create service to render pages with animations
+    - Capture frames at 30fps during page transitions
+    - Encode video at 1080p resolution with H.264 codec
+    - Add optional background music track
+    - Return MP4 as downloadable file
+    - _Requirements: 14.3, 14.5, 4.4_
+  - [x] 21.4 Build export API endpoints
+    - Create POST /api/export/pdf endpoint
+    - Create POST /api/export/zip endpoint
+    - Create POST /api/export/mp4 endpoint
+    - Create POST /api/export/png endpoint for single page
+    - Add progress tracking for long-running exports
+    - _Requirements: 14.1, 14.2, 14.3, 14.4_
+
+- [x] 22. Create export UI
+  - [x] 22.1 Build export modal
+    - Create modal with export format selection (PDF, ZIP, MP4, PNG)
+    - Add export options for each format (quality, resolution, page range)
+    - Display export progress bar
+    - Show estimated time remaining
+    - Implement download button when export completes
+    - _Requirements: 14.1, 14.2, 14.3, 14.4_
+  - [x] 22.2 Implement client-side PNG export
+    - Use html2canvas or Konva's toDataURL for page rendering
+    - Render selected page at 2x resolution
+    - Convert to PNG and trigger download
+    - Add option to export all pages as separate PNGs
+    - _Requirements: 14.4_
+
+- [x] 23. Build sharing system
+  - [x] 23.1 Implement share backend
+    - Create share service to generate unique 12-character tokens
+    - Build POST /api/share/create endpoint
+    - Build DELETE /api/share/:token endpoint for revoking links
+    - Build GET /api/share/:token endpoint for public view
+    - Implement view count tracking
+    - _Requirements: 15.1, 15.3, 15.5_
+  - [x] 23.2 Create share modal UI
+    - Build modal with shareable link display
+    - Add "Copy Link" button with clipboard API
+    - Display view count for shared projects
+    - Implement "Revoke Link" button with confirmation
+    - Show share status (active, revoked)
+    - _Requirements: 15.1, 15.3, 15.5_
+  - [x] 23.3 Build public view page
+    - Create read-only view route for shared projects
+    - Display scrapbook with page navigation
+    - Play animations but disable editing controls
+    - Show page flip animations
+    - Add "Create Your Own" call-to-action button
+    - _Requirements: 15.2, 15.4_
+
+- [x] 24. Implement performance optimizations
+  - [x] 24.1 Optimize canvas rendering
+    - Implement Konva layer caching for static elements
+    - Add virtual scrolling for page thumbnails
+    - Debounce canvas re-renders during drag operations
+    - Use Web Workers for heavy computations (filters, export)
+    - Implement progressive image loading
+    - _Requirements: 17.5_
+  - [x] 24.2 Optimize bundle size
+    - Configure code splitting by route
+    - Lazy load heavy dependencies (Konva, Framer Motion)
+    - Enable tree shaking for unused code
+    - Compress assets with Brotli
+    - Target <500KB initial bundle size
+    - _Requirements: 10.2_
+  - [x] 24.3 Implement backend caching
+    - Cache AI-generated layouts in Redis with 24-hour TTL
+    - Cache generated stickers by theme
+    - Implement semantic caching for captions
+    - Cache project list queries for 5 minutes
+    - Use ETags for API response caching
+    - _Requirements: 18.4_
+
+- [x] 25. Add security measures
+  - [x] 25.1 Implement file upload security
+    - Validate file types using magic number checking
+    - Scan uploads for malicious content
+    - Enforce file size limits (25MB images, 100MB videos)
+    - Sanitize filenames to prevent path traversal
+    - _Requirements: 16.1, 16.2, 18.3_
+  - [x] 25.2 Add API security
+    - Implement rate limiting (100 requests per minute per user)
+    - Add request size limits
+    - Implement CSRF protection for state-changing operations
+    - Add Content Security Policy headers
+    - Enable CORS with whitelist
+    - _Requirements: 18.4_
+  - [x] 25.3 Secure S3 access
+    - Use presigned URLs with 15-minute expiration
+    - Implement bucket policies for access control
+    - Enable S3 versioning for asset recovery
+    - Use separate buckets for public and private assets
+    - _Requirements: 18.3_
+
+- [x] 26. Create setup and deployment configuration
+  - [x] 26.1 Write setup documentation
+    - Create README with project overview and features
+    - Write installation instructions for local development
+    - Document environment variables for frontend and backend
+    - Create API documentation with endpoint descriptions
+    - Write deployment guide for production
+    - _Requirements: 20.1, 20.5_
+  - [x] 26.2 Configure Docker containers
+    - Create Dockerfile for frontend (Nginx serving React build)
+    - Create Dockerfile for backend (Node.js server)
+    - Write docker-compose.yml for local development
+    - Configure PostgreSQL and Redis containers
+    - Add volume mounts for persistent data
+    - _Requirements: 20.5_
+  - [x] 26.3 Set up CI/CD pipeline
+    - Create GitHub Actions workflow for testing
+    - Add build and deploy steps for staging
+    - Implement automated E2E tests in pipeline
+    - Configure production deployment with manual approval
+    - Add health check monitoring
+    - _Requirements: 20.5_
+
+- [x] 27. Create sample data and demo
+  - [x] 27.1 Generate sample projects
+    - Create 5-10 sample scrapbook projects with different themes
+    - Include sample images, text, and stickers
+    - Add various layouts and animations
+    - Tag projects appropriately (travel, friends, art, etc.)
+    - _Requirements: 13.1, 13.2_
+  - [x] 27.2 Write demo script
+    - Create step-by-step demo walkthrough
+    - Document key features to showcase
+    - Include screenshots of UI
+    - Add video recording of demo flow
+    - _Requirements: 20.1_
+
+- [x] 28. Polish UI/UX and animations
+  - [x] 28.1 Refine glassmorphism design
+    - Adjust backdrop blur and transparency values
+    - Fine-tune border colors and shadows
+    - Ensure consistent design across all panels
+    - Test readability with different backgrounds
+    - _Requirements: 10.1_
+  - [x] 28.2 Perfect micro-animations
+    - Ensure all animations run at 60fps
+    - Add smooth transitions for all state changes
+    - Implement hover effects with proper timing (200ms)
+    - Add loading skeletons for async content
+    - Polish page flip animation with realistic physics
+    - _Requirements: 10.2, 10.3, 5.3_
+  - [x] 28.3 Implement responsive design
+    - Test and adjust layout for mobile devices
+    - Create touch-friendly controls for tablets
+    - Implement responsive sidebar collapse
+    - Adjust canvas controls for small screens
+    - Test on various screen sizes (320px to 4K)
+    - _Requirements: 10.5_
+
+- [x] 29. Final integration and testing
+  - [x] 29.1 Integration testing
+    - Test complete user flow: register → create project → add elements → save → export
+    - Test AI features end-to-end with real API calls
+    - Verify autosave and cloud sync work together
+    - Test version history creation and restoration
+    - Verify sharing and public view functionality
+    - _Requirements: All requirements_
+  - [x] 29.2 Cross-browser testing
+    - Test on Chrome, Firefox, Safari, and Edge
+    - Verify canvas rendering consistency
+    - Test IndexedDB functionality across browsers
+    - Check animation performance on different browsers
+    - _Requirements: 10.2, 11.1_
+  - [x] 29.3 Performance testing
+    - Load test with 100 concurrent users
+    - Test export generation under load
+    - Verify file upload performance with large files
+    - Check canvas performance with 50+ elements
+    - Measure and optimize Time to Interactive
+    - _Requirements: 14.5, 16.3, 17.5_

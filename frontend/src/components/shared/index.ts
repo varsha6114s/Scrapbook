@@ -1,0 +1,1 @@
+export { SharedProjectView } from './SharedProjectView';

@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Storage Service Manual Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+        }
+        .test-section {
+            margin: 20px 0;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        .test-section h3 {
+            margin-top: 0;
+        }
+        button {
+            padding: 10px 20px;
+            margin: 5px;
+            cursor: pointer;
+            background: #007bff;
+            color: white;
+            border: none;
+            border-radius: 4px;
+        }
+        button:hover {
+            background: #0056b3;
+        }
+        .result {
+            margin-top: 10px;
+            padding: 10px;
+            background: #f8f9fa;
+            border-radius: 4px;
+            white-space: pre-wrap;
+            font-family: monospace;
+            font-size: 12px;
+        }
+        .success {
+            color: green;
+        }
+        .error {
+            color: red;
+        }
+    </style>
+</head>
+<body>
+    <h1>IndexedDB Storage Service Manual Test</h1>
+    <p>Open the browser console to see detailed logs.</p>
+
+    <div class="test-section">
+        <h3>1. Check IndexedDB Support</h3>
+        <button onclick="testSupport()">Test Support</button>
+        <div id="support-result" class="result"></div>
+    </div>
+
+    <div class="test-section">
+        <h3>2. Save Project</h3>
+        <button onclick="testSaveProject()">Save Test Project</button>
+        <div id="save-result" class="result"></div>
+    </div>
+
+    <div class="test-section">
+        <h3>3. Get Project</h3>
+        <button onclick="testGetProject()">Get Test Project</button>
+        <div id="get-result" class="result"></div>
+    </div>
+
+    <div class="test-section">
+        <h3>4. Save Autosave</h3>
+        <button onclick="testSaveAutosave()">Save Autosave Version</button>
+        <div id="autosave-result" class="result"></div>
+    </div>
+
+    <div class="test-section">
+        <h3>5. Get Autosaves</h3>
+        <button onclick="testGetAutosaves()">Get Autosave Versions</button>
+        <div id="get-autosaves-result" class="result"></div>
+    </div>
+
+    <div class="test-section">
+        <h3>6. Get Statistics</h3>
+        <button onclick="testGetStats()">Get Database Stats</button>
+        <div id="stats-result" class="result"></div>
+    </div>
+
+    <div class="test-section">
+        <h3>7. Clear All Data</h3>
+        <button onclick="testClearAll()" style="background: #dc3545;">Clear All Data</button>
+        <div id="clear-result" class="result"></div>
+    </div>
+
+    <script type="module">
+        // Note: This is a simplified test. In production, you would import from the built bundle
+        
+        const mockProject = {
+            id: 'test-project-1',
+            userId: 'test-user-1',
+            title: 'Test Project',
+            description: 'A test project for manual testing',
+            tags: ['test', 'manual'],
+            coverImageUrl: 'https://example.com/cover.jpg',
+            pages: [
+                {
+                    id: 'page-1',
+                    order: 0,
+                    width: 1200,
+                    height: 1600,
+                    backgroundColor: '#ffffff',
+                    elements: [],
+                },
+            ],
+            metadata: {
+                version: 1,
+                lastEditedPage: 0,
+                totalAssets: 0,
+                totalSize: 0,
+                viewCount: 0,
+            },
+            createdAt: new Date(),
+            updatedAt: new Date(),
+        };
+
+        window.testSupport = function() {
+            const result = document.getElementById('support-result');
+            const supported = 'indexedDB' in window;
+            result.innerHTML = `IndexedDB Supported: ${supported}`;
+            result.className = `result ${supported ? 'success' : 'error'}`;
+            console.log('IndexedDB Support:', supported);
+        };
+
+        window.testSaveProject = async function() {
+            const result = document.getElementById('save-result');
+            try {
+                result.innerHTML = 'Saving project...';
+                
+                // Open database
+                const db = await openDatabase();
+                
+                // Save project
+                const tx = db.transaction('projects', 'readwrite');
+                await tx.store.put({
+                    id: mockProject.id,
+                    data: mockProject,
+                    lastSaved: new Date(),
+                    syncStatus: 'pending',
+                });
+                await tx.done;
+                
+                result.innerHTML = `✓ Project saved successfully!\nID: ${mockProject.id}`;
+                result.className = 'result success';
+                console.log('Project saved:', mockProject);
+            } catch (error) {
+                result.innerHTML = `✗ Error: ${error.message}`;
+                result.className = 'result error';
+                console.error('Save error:', error);
+            }
+        };
+
+        window.testGetProject = async function() {
+            const result = document.getElementById('get-result');
+            try {
+                result.innerHTML = 'Getting project...';
+                
+                const db = await openDatabase();
+                const project = await db.get('projects', mockProject.id);
+                
+                if (project) {
+                    result.innerHTML = `✓ Project retrieved!\n${JSON.stringify(project, null, 2)}`;
+                    result.className = 'result success';
+                    console.log('Project retrieved:', project);
+                } else {
+                    result.innerHTML = '✗ Project not found. Save a project first.';
+                    result.className = 'result error';
+                }
+            } catch (error) {
+                result.innerHTML = `✗ Error: ${error.message}`;
+                result.className = 'result error';
+                console.error('Get error:', error);
+            }
+        };
+
+        window.testSaveAutosave = async function() {
+            const result = document.getElementById('autosave-result');
+            try {
+                result.innerHTML = 'Saving autosave...';
+                
+                const db = await openDatabase();
+                
+                // Get existing autosaves
+                let autosave = await db.get('autosaves', mockProject.id);
+                
+                if (!autosave) {
+                    autosave = {
+                        projectId: mockProject.id,
+                        versions: [],
+                    };
+                }
+                
+                // Add new version
+                autosave.versions.push({
+                    timestamp: new Date(),
+                    data: { ...mockProject, title: `Autosave ${autosave.versions.length + 1}` },
+                });
+                
+                // Keep only last 10
+                if (autosave.versions.length > 10) {
+                    autosave.versions = autosave.versions.slice(-10);
+                }
+                
+                await db.put('autosaves', autosave);
+                
+                result.innerHTML = `✓ Autosave saved! Total versions: ${autosave.versions.length}`;
+                result.className = 'result success';
+                console.log('Autosave saved:', autosave);
+            } catch (error) {
+                result.innerHTML = `✗ Error: ${error.message}`;
+                result.className = 'result error';
+                console.error('Autosave error:', error);
+            }
+        };
+
+        window.testGetAutosaves = async function() {
+            const result = document.getElementById('get-autosaves-result');
+            try {
+                result.innerHTML = 'Getting autosaves...';
+                
+                const db = await openDatabase();
+                const autosave = await db.get('autosaves', mockProject.id);
+                
+                if (autosave) {
+                    result.innerHTML = `✓ Autosaves retrieved!\nVersions: ${autosave.versions.length}\n${JSON.stringify(autosave, null, 2)}`;
+                    result.className = 'result success';
+                    console.log('Autosaves retrieved:', autosave);
+                } else {
+                    result.innerHTML = '✗ No autosaves found. Save an autosave first.';
+                    result.className = 'result error';
+                }
+            } catch (error) {
+                result.innerHTML = `✗ Error: ${error.message}`;
+                result.className = 'result error';
+                console.error('Get autosaves error:', error);
+            }
+        };
+
+        window.testGetStats = async function() {
+            const result = document.getElementById('stats-result');
+            try {
+                result.innerHTML = 'Getting statistics...';
+                
+                const db = await openDatabase();
+                const [projects, autosaves, assets] = await Promise.all([
+                    db.getAll('projects'),
+                    db.getAll('autosaves'),
+                    db.getAll('assets'),
+                ]);
+                
+                const stats = {
+                    projectCount: projects.length,
+                    autosaveCount: autosaves.length,
+                    assetCount: assets.length,
+                };
+                
+                result.innerHTML = `✓ Statistics:\n${JSON.stringify(stats, null, 2)}`;
+                result.className = 'result success';
+                console.log('Stats:', stats);
+            } catch (error) {
+                result.innerHTML = `✗ Error: ${error.message}`;
+                result.className = 'result error';
+                console.error('Stats error:', error);
+            }
+        };
+
+        window.testClearAll = async function() {
+            const result = document.getElementById('clear-result');
+            if (!confirm('Are you sure you want to clear all data?')) {
+                return;
+            }
+            
+            try {
+                result.innerHTML = 'Clearing all data...';
+                
+                const db = await openDatabase();
+                await Promise.all([
+                    db.clear('projects'),
+                    db.clear('autosaves'),
+                    db.clear('assets'),
+                ]);
+                
+                result.innerHTML = '✓ All data cleared!';
+                result.className = 'result success';
+                console.log('All data cleared');
+            } catch (error) {
+                result.innerHTML = `✗ Error: ${error.message}`;
+                result.className = 'result error';
+                console.error('Clear error:', error);
+            }
+        };
+
+        async function openDatabase() {
+            return new Promise((resolve, reject) => {
+                const request = indexedDB.open('scrapbook-builder', 1);
+                
+                request.onerror = () => reject(request.error);
+                request.onsuccess = () => resolve(request.result);
+                
+                request.onupgradeneeded = (event) => {
+                    const db = event.target.result;
+                    
+                    if (!db.objectStoreNames.contains('projects')) {
+                        const projectStore = db.createObjectStore('projects', { keyPath: 'id' });
+                        projectStore.createIndex('by-lastSaved', 'lastSaved');
+                    }
+                    
+                    if (!db.objectStoreNames.contains('autosaves')) {
+                        db.createObjectStore('autosaves', { keyPath: 'projectId' });
+                    }
+                    
+                    if (!db.objectStoreNames.contains('assets')) {
+                        db.createObjectStore('assets', { keyPath: 'id' });
+                    }
+                };
+            });
+        }
+
+        // Auto-test support on load
+        window.addEventListener('load', () => {
+            testSupport();
+        });
+    </script>
+</body>
+</html>

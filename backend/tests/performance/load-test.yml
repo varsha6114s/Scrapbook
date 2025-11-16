@@ -1,0 +1,143 @@
+config:
+  target: "http://localhost:3000"
+  phases:
+    - duration: 60
+      arrivalRate: 10
+      name: "Warm up"
+    - duration: 120
+      arrivalRate: 50
+      name: "Ramp up to 50 users"
+    - duration: 180
+      arrivalRate: 100
+      name: "Sustained load - 100 concurrent users"
+    - duration: 60
+      arrivalRate: 50
+      name: "Ramp down"
+  processor: "./load-test-processor.js"
+  
+scenarios:
+  - name: "Complete User Flow"
+    weight: 40
+    flow:
+      - post:
+          url: "/api/auth/register"
+          json:
+            name: "Load Test User"
+            email: "loadtest-{{ $randomString() }}@example.com"
+            password: "TestPassword123!"
+          capture:
+            - json: "$.token"
+              as: "authToken"
+      
+      - post:
+          url: "/api/projects"
+          headers:
+            Authorization: "Bearer {{ authToken }}"
+          json:
+            title: "Load Test Project"
+            projectData:
+              pages:
+                - id: "page-1"
+                  order: 0
+                  width: 800
+                  height: 600
+                  backgroundColor: "#ffffff"
+                  elements: []
+          capture:
+            - json: "$.id"
+              as: "projectId"
+      
+      - get:
+          url: "/api/projects/{{ projectId }}"
+          headers:
+            Authorization: "Bearer {{ authToken }}"
+      
+      - put:
+          url: "/api/projects/{{ projectId }}"
+          headers:
+            Authorization: "Bearer {{ authToken }}"
+          json:
+            title: "Updated Project"
+            projectData:
+              pages:
+                - id: "page-1"
+                  order: 0
+                  width: 800
+                  height: 600
+                  backgroundColor: "#f0f0f0"
+                  elements:
+                    - id: "elem-1"
+                      type: "text"
+                      x: 100
+                      y: 100
+      
+      - think: 2
+      
+      - delete:
+          url: "/api/projects/{{ projectId }}"
+          headers:
+            Authorization: "Bearer {{ authToken }}"
+
+  - name: "Asset Upload"
+    weight: 30
+    flow:
+      - post:
+          url: "/api/auth/login"
+          json:
+            email: "{{ $processEnvironment.TEST_EMAIL }}"
+            password: "{{ $processEnvironment.TEST_PASSWORD }}"
+          capture:
+            - json: "$.token"
+              as: "authToken"
+      
+      - post:
+          url: "/api/assets/presigned-url"
+          headers:
+            Authorization: "Bearer {{ authToken }}"
+          json:
+            filename: "test-{{ $randomString() }}.png"
+            contentType: "image/png"
+          capture:
+            - json: "$.uploadUrl"
+              as: "uploadUrl"
+            - json: "$.key"
+              as: "assetKey"
+      
+      - get:
+          url: "/api/assets"
+          headers:
+            Authorization: "Bearer {{ authToken }}"
+
+  - name: "Export Generation"
+    weight: 20
+    flow:
+      - post:
+          url: "/api/auth/login"
+          json:
+            email: "{{ $processEnvironment.TEST_EMAIL }}"
+            password: "{{ $processEnvironment.TEST_PASSWORD }}"
+          capture:
+            - json: "$.token"
+              as: "authToken"
+      
+      - get:
+          url: "/api/projects"
+          headers:
+            Authorization: "Bearer {{ authToken }}"
+          capture:
+            - json: "$[0].id"
+              as: "projectId"
+      
+      - post:
+          url: "/api/export/png"
+          headers:
+            Authorization: "Bearer {{ authToken }}"
+          json:
+            projectId: "{{ projectId }}"
+            pageIndex: 0
+
+  - name: "Public Share View"
+    weight: 10
+    flow:
+      - get:
+          url: "/api/share/{{ $processEnvironment.TEST_SHARE_TOKEN }}"
